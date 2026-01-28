@@ -2,7 +2,7 @@ import time
 import json
 import socket
 import psutil
-import paho.mqtt.client as mqtt # pip install paho-mqtt
+import paho.mqtt.client as mqtt
 BROKER = "10.33.15.158"
 PORT = 1883
 DEVICE_ID = socket.gethostname()
@@ -24,20 +24,34 @@ client.connect(BROKER, PORT)
 print(f"Connecté au broker {BROKER}:{PORT}")
 compteur = 0
 
-def lire_metriques():
+def lire_metriques(interval=1):
+    net1 = psutil.net_io_counters()
+    disk1 = psutil.disk_io_counters()
+    time.sleep(interval)
+    net2 = psutil.net_io_counters()
+    disk2 = psutil.disk_io_counters()
+
     return {
-        "cpu_usage_percent": psutil.cpu_percent(interval=1),
-        "memory_usage_percent": psutil.virtual_memory().percent,
-        "disk_usage_percent": psutil.disk_usage('/').percent,
-        "network_download_kbps": psutil.net_io_counters().bytes_recv / 1024,
-        "network_upload_kbps": psutil.net_io_counters().bytes_sent / 1024,
-        "disk_read_mbps" : psutil.disk_io_counters().read_bytes / (1024 * 1024),
-        "disk_write_mbps" : psutil.disk_io_counters().write_bytes / (1024 * 1024),
-        "process_count": len(psutil.pids()),
+        # CPU / mémoire
+        "cpu_usage_percent": psutil.cpu_percent(interval=None),
         "cpu_frequency_mhz": psutil.cpu_freq().current if psutil.cpu_freq() else 0,
+
+        "memory_usage_percent": psutil.virtual_memory().percent,
         "memory_used_gb": psutil.virtual_memory().used / (1024 ** 3),
         "memory_total_gb": psutil.virtual_memory().total / (1024 ** 3),
-        "battery": psutil.sensors_battery().percent if psutil.sensors_battery() else None
+
+        # Disque
+        "disk_usage_percent": psutil.disk_usage('/').percent,
+        "disk_read_mbps": ((disk2.read_bytes - disk1.read_bytes) * 8) / (interval * 1024 * 1024),
+        "disk_write_mbps": ((disk2.write_bytes - disk1.write_bytes) * 8) / (interval * 1024 * 1024),
+
+        # Réseau
+        "network_download_kbps": ((net2.bytes_recv - net1.bytes_recv) * 8) / (interval * 1024),
+        "network_upload_kbps": ((net2.bytes_sent - net1.bytes_sent) * 8) / (interval * 1024),
+
+        # Système
+        "process_count": len(psutil.pids()),
+        "battery_percent": psutil.sensors_battery().percent if psutil.sensors_battery() else None
     }
 
 while True:
